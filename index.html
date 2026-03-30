@@ -1,0 +1,1093 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>ExtractoXL v2 — Convertidor Bancario</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;1,400&family=DM+Mono:wght@400;500&family=Lato:wght@300;400;700&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --bg:       #0d1117;
+    --surface:  #161b22;
+    --surface2: #21262d;
+    --border:   #30363d;
+    --gold:     #d4a843;
+    --gold2:    #f0c96a;
+    --green:    #3fb950;
+    --green-bg: #0d2818;
+    --red:      #f85149;
+    --red-bg:   #2d1216;
+    --blue:     #58a6ff;
+    --blue-bg:  #0d1f38;
+    --text:     #e6edf3;
+    --muted:    #8b949e;
+    --mono:     'DM Mono', monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Lato', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    line-height: 1.6;
+  }
+
+  /* Animated grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(212,168,67,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(212,168,67,0.04) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ── Header ── */
+  header {
+    position: relative;
+    z-index: 10;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 0 2rem;
+    height: 64px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .logo {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--gold);
+    letter-spacing: -0.01em;
+  }
+
+  .logo sup {
+    font-family: var(--mono);
+    font-size: 0.55rem;
+    color: var(--muted);
+    letter-spacing: 0.1em;
+    vertical-align: super;
+    margin-left: 4px;
+  }
+
+  .header-badge {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    color: var(--green);
+    border: 1px solid rgba(63,185,80,0.3);
+    background: var(--green-bg);
+    padding: 3px 10px;
+    border-radius: 20px;
+    letter-spacing: 0.06em;
+  }
+
+  /* ── Main layout ── */
+  main {
+    position: relative;
+    z-index: 1;
+    max-width: 820px;
+    margin: 0 auto;
+    padding: 2.5rem 1.5rem 4rem;
+  }
+
+  /* ── Section card ── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1.5rem;
+    margin-bottom: 1rem;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--gold), transparent);
+  }
+
+  .card-title {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--gold);
+    margin-bottom: 1rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .card-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* ── API Key section ── */
+  .api-row {
+    display: flex;
+    gap: 0.75rem;
+    align-items: center;
+  }
+
+  .api-input-wrap {
+    flex: 1;
+    position: relative;
+  }
+
+  .api-input-wrap input {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0.65rem 2.5rem 0.65rem 1rem;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 0.85rem;
+    transition: border-color 0.2s;
+    letter-spacing: 0.03em;
+  }
+
+  .api-input-wrap input:focus {
+    outline: none;
+    border-color: var(--gold);
+    box-shadow: 0 0 0 3px rgba(212,168,67,0.1);
+  }
+
+  .api-input-wrap input::placeholder {
+    color: var(--muted);
+    letter-spacing: 0;
+  }
+
+  .toggle-vis {
+    position: absolute;
+    right: 0.75rem;
+    top: 50%;
+    transform: translateY(-50%);
+    background: none;
+    border: none;
+    cursor: pointer;
+    color: var(--muted);
+    font-size: 1rem;
+    padding: 2px;
+    transition: color 0.2s;
+  }
+
+  .toggle-vis:hover { color: var(--gold); }
+
+  .btn-save-key {
+    background: var(--gold);
+    color: var(--bg);
+    border: none;
+    border-radius: 6px;
+    padding: 0.65rem 1.2rem;
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.2s;
+  }
+
+  .btn-save-key:hover { background: var(--gold2); }
+
+  .api-status {
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    margin-top: 0.5rem;
+    padding: 0.4rem 0.75rem;
+    border-radius: 4px;
+    display: none;
+  }
+
+  .api-status.ok  { display:block; color: var(--green); background: var(--green-bg); border: 1px solid rgba(63,185,80,0.25); }
+  .api-status.err { display:block; color: var(--red);   background: var(--red-bg);   border: 1px solid rgba(248,81,73,0.25); }
+
+  /* ── Bank + File row ── */
+  .two-col {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+  }
+
+  @media (max-width: 560px) { .two-col { grid-template-columns: 1fr; } }
+
+  label.field-label {
+    display: block;
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    color: var(--muted);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-bottom: 0.4rem;
+  }
+
+  select.field-select {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0.65rem 1rem;
+    color: var(--text);
+    font-family: 'Lato', sans-serif;
+    font-size: 0.95rem;
+    cursor: pointer;
+    transition: border-color 0.2s;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%238b949e' d='M6 8L0 0h12z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 1rem center;
+  }
+
+  select.field-select:focus {
+    outline: none;
+    border-color: var(--gold);
+  }
+
+  /* ── Drop zone ── */
+  .drop-zone {
+    border: 2px dashed var(--border);
+    border-radius: 6px;
+    padding: 2rem;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.25s;
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 130px;
+  }
+
+  .drop-zone:hover, .drop-zone.dragover {
+    border-color: var(--gold);
+    background: rgba(212,168,67,0.05);
+  }
+
+  .drop-zone .icon { font-size: 2.2rem; }
+
+  .drop-zone h3 {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.05rem;
+    color: var(--text);
+    font-weight: 700;
+  }
+
+  .drop-zone p {
+    font-size: 0.82rem;
+    color: var(--muted);
+  }
+
+  .file-pill {
+    display: none;
+    align-items: center;
+    gap: 0.6rem;
+    background: var(--blue-bg);
+    border: 1px solid rgba(88,166,255,0.3);
+    border-radius: 6px;
+    padding: 0.6rem 1rem;
+    margin-top: 0.75rem;
+    font-family: var(--mono);
+    font-size: 0.82rem;
+    color: var(--blue);
+  }
+
+  .file-pill.show { display: flex; }
+
+  .file-pill .fname { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .file-pill button {
+    background: none; border: none; cursor: pointer;
+    color: var(--muted); font-size: 1rem; transition: color 0.2s;
+  }
+
+  .file-pill button:hover { color: var(--red); }
+
+  /* ── Convert button ── */
+  .btn-convert {
+    width: 100%;
+    padding: 1rem;
+    background: linear-gradient(135deg, var(--gold) 0%, #b8922e 100%);
+    color: var(--bg);
+    font-family: 'Playfair Display', serif;
+    font-size: 1.1rem;
+    font-weight: 700;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.25s;
+    position: relative;
+    overflow: hidden;
+    letter-spacing: 0.01em;
+  }
+
+  .btn-convert::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(255,255,255,0.15) 0%, transparent 60%);
+    pointer-events: none;
+  }
+
+  .btn-convert:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px rgba(212,168,67,0.4);
+  }
+
+  .btn-convert:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+  }
+
+  /* ── Progress bar ── */
+  .progress-wrap {
+    display: none;
+    margin-top: 1rem;
+    background: var(--surface2);
+    border-radius: 4px;
+    height: 4px;
+    overflow: hidden;
+  }
+
+  .progress-wrap.show { display: block; }
+
+  .progress-bar {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, var(--gold), var(--gold2));
+    border-radius: 4px;
+    transition: width 0.4s ease;
+    animation: shimmer 1.5s infinite;
+  }
+
+  @keyframes shimmer {
+    0%   { background-position: -200% center; }
+    100% { background-position: 200% center; }
+  }
+
+  .progress-indeterminate .progress-bar {
+    width: 40%;
+    animation: slide 1.2s ease-in-out infinite;
+  }
+
+  @keyframes slide {
+    0%   { transform: translateX(-150%); }
+    100% { transform: translateX(350%); }
+  }
+
+  /* ── Status message ── */
+  .status-msg {
+    display: none;
+    margin-top: 0.75rem;
+    padding: 0.75rem 1rem;
+    border-radius: 6px;
+    font-size: 0.9rem;
+    line-height: 1.5;
+  }
+
+  .status-msg.show     { display: block; }
+  .status-msg.loading  { color: var(--gold);  background: rgba(212,168,67,0.08); border: 1px solid rgba(212,168,67,0.2); }
+  .status-msg.success  { color: var(--green); background: var(--green-bg);       border: 1px solid rgba(63,185,80,0.3); }
+  .status-msg.error    { color: var(--red);   background: var(--red-bg);         border: 1px solid rgba(248,81,73,0.3); }
+
+  .status-step {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    opacity: 0.7;
+    margin-bottom: 0.2rem;
+  }
+
+  /* ── Summary cards ── */
+  .summary-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 0.75rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .sum-card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0.85rem 1rem;
+  }
+
+  .sum-card .sc-label {
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    margin-bottom: 0.35rem;
+  }
+
+  .sum-card .sc-value {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.15rem;
+    color: var(--text);
+  }
+
+  .sum-card.green .sc-value { color: var(--green); }
+  .sum-card.red   .sc-value { color: var(--red); }
+  .sum-card.gold  .sc-value { color: var(--gold); }
+
+  /* ── Preview table ── */
+  .table-wrap {
+    overflow-x: auto;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.83rem;
+  }
+
+  thead tr { background: var(--surface2); }
+
+  th {
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    padding: 0.65rem 0.9rem;
+    text-align: left;
+    white-space: nowrap;
+    border-bottom: 1px solid var(--border);
+  }
+
+  tbody tr {
+    border-bottom: 1px solid rgba(48,54,61,0.6);
+    transition: background 0.15s;
+  }
+
+  tbody tr:hover { background: rgba(212,168,67,0.04); }
+  tbody tr:last-child { border-bottom: none; }
+
+  td {
+    padding: 0.55rem 0.9rem;
+    max-width: 220px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  td.mono { font-family: var(--mono); font-size: 0.8rem; }
+  td.cr   { font-family: var(--mono); font-weight: 500; color: var(--green); }
+  td.db   { font-family: var(--mono); font-weight: 500; color: var(--red); }
+
+  .badge-cr {
+    display: inline-block;
+    background: var(--green-bg);
+    color: var(--green);
+    border: 1px solid rgba(63,185,80,0.3);
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    letter-spacing: 0.06em;
+    padding: 1px 7px;
+    border-radius: 20px;
+  }
+
+  .badge-db {
+    display: inline-block;
+    background: var(--red-bg);
+    color: var(--red);
+    border: 1px solid rgba(248,81,73,0.3);
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    letter-spacing: 0.06em;
+    padding: 1px 7px;
+    border-radius: 20px;
+  }
+
+  /* ── Download button ── */
+  .btn-dl {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 1rem;
+    padding: 0.75rem 1.5rem;
+    background: var(--green);
+    color: #0d1117;
+    font-family: var(--mono);
+    font-size: 0.82rem;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-transform: uppercase;
+  }
+
+  .btn-dl:hover {
+    background: #56d364;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 16px rgba(63,185,80,0.35);
+  }
+
+  /* ── Preview section ── */
+  #previewSection { display: none; }
+  #previewSection.show { display: block; }
+
+  .preview-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.75rem;
+  }
+
+  .preview-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.1rem;
+    color: var(--text);
+  }
+
+  .tx-count {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--gold);
+    padding: 2px 10px;
+    border-radius: 20px;
+  }
+
+  /* ── Footer ── */
+  footer {
+    position: relative;
+    z-index: 1;
+    text-align: center;
+    padding: 1.5rem;
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    color: var(--muted);
+    border-top: 1px solid var(--border);
+    letter-spacing: 0.05em;
+  }
+
+  /* Spinner */
+  .spin {
+    display: inline-block;
+    width: 14px; height: 14px;
+    border: 2px solid rgba(212,168,67,0.3);
+    border-top-color: var(--gold);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    vertical-align: middle;
+    margin-right: 6px;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">ExtractoXL <sup>v2</sup></div>
+  <div class="header-badge">● Procesamiento local con IA</div>
+</header>
+
+<main>
+
+  <!-- ── 1. API Key ── -->
+  <div class="card">
+    <div class="card-title">① Configuración — API Key</div>
+    <div class="api-row">
+      <div class="api-input-wrap">
+        <input type="password" id="apiKeyInput"
+               placeholder="sk-ant-api03-xxxxxxxxxxxxxxxxxxxx..."
+               autocomplete="off" spellcheck="false"/>
+        <button class="toggle-vis" onclick="toggleVis()" title="Mostrar/ocultar">👁</button>
+      </div>
+      <button class="btn-save-key" onclick="saveKey()">Guardar clave</button>
+    </div>
+    <div class="api-status" id="apiStatus"></div>
+    <p style="font-size:0.78rem; color:var(--muted); margin-top:0.6rem;">
+      Obtén tu clave en <strong style="color:var(--gold)">console.anthropic.com</strong> → API Keys.
+      La clave se guarda solo en tu navegador y no se comparte con nadie.
+    </p>
+  </div>
+
+  <!-- ── 2. Archivo ── -->
+  <div class="card">
+    <div class="card-title">② Extracto bancario</div>
+    <div class="two-col">
+      <div>
+        <label class="field-label">Banco</label>
+        <select class="field-select" id="bankSelect">
+          <option value="auto">🔍 Detectar automáticamente</option>
+          <option value="Davivienda">Davivienda</option>
+          <option value="Bancolombia">Bancolombia</option>
+          <option value="Banco de Bogotá">Banco de Bogotá</option>
+          <option value="BBVA">BBVA</option>
+          <option value="Banco de Occidente">Banco de Occidente</option>
+          <option value="Scotiabank Colpatria">Scotiabank Colpatria</option>
+          <option value="AV Villas">AV Villas</option>
+          <option value="Itaú">Itaú</option>
+          <option value="Nequi">Nequi</option>
+          <option value="Nu Colombia">Nu Colombia</option>
+          <option value="Banco Popular">Banco Popular</option>
+          <option value="Otro">Otro banco</option>
+        </select>
+      </div>
+      <div>
+        <label class="field-label">Archivo PDF</label>
+        <div class="drop-zone" id="dropZone" onclick="document.getElementById('fileInput').click()">
+          <span class="icon">📄</span>
+          <h3>Seleccionar PDF</h3>
+          <p>Arrastra o haz clic</p>
+        </div>
+        <input type="file" id="fileInput" accept=".pdf" style="display:none"/>
+      </div>
+    </div>
+    <div class="file-pill" id="filePill">
+      <span>📎</span>
+      <span class="fname" id="fileName">—</span>
+      <button onclick="removeFile()">✕</button>
+    </div>
+  </div>
+
+  <!-- ── 3. Convertir ── -->
+  <div class="card">
+    <div class="card-title">③ Convertir</div>
+    <button class="btn-convert" id="btnConvert" disabled onclick="convert()">
+      Convertir a Excel →
+    </button>
+    <div class="progress-wrap progress-indeterminate" id="progressWrap">
+      <div class="progress-bar"></div>
+    </div>
+    <div class="status-msg" id="statusMsg">
+      <div class="status-step" id="statusStep"></div>
+      <div id="statusText"></div>
+    </div>
+  </div>
+
+  <!-- ── 4. Resultado ── -->
+  <div class="card" id="previewSection">
+    <div class="card-title">④ Resultado</div>
+    <div class="summary-grid" id="summaryGrid"></div>
+    <div class="preview-header">
+      <div class="preview-title">Transacciones extraídas</div>
+      <div class="tx-count" id="txCount">0 filas</div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Fecha</th><th>Valor</th><th>Tipo</th>
+            <th>Doc.</th><th>Descripción</th><th>Canal</th>
+          </tr>
+        </thead>
+        <tbody id="previewBody"></tbody>
+      </table>
+    </div>
+    <p style="font-size:0.78rem;color:var(--muted);margin-top:0.5rem;">
+      Vista previa — primeras 10 filas. El Excel contiene el total completo.
+    </p>
+    <button class="btn-dl" onclick="downloadExcel()">⬇ Descargar Excel completo</button>
+  </div>
+
+</main>
+
+<footer>
+  ExtractoXL v2 · La clave API se guarda solo en tu navegador · Los PDFs no se almacenan en ningún servidor
+</footer>
+
+<script>
+// ── State ──────────────────────────────────────────────────────────────────
+let pdfFile = null;
+let parsedData = null;
+const STORAGE_KEY = 'extractoXL_apiKey';
+
+// ── Init: load saved key ───────────────────────────────────────────────────
+window.onload = () => {
+  const saved = localStorage.getItem(STORAGE_KEY);
+  if (saved) {
+    document.getElementById('apiKeyInput').value = saved;
+    showApiStatus('ok', '✔ Clave cargada — lista para usar');
+  }
+};
+
+// ── API Key management ────────────────────────────────────────────────────
+function saveKey() {
+  const key = document.getElementById('apiKeyInput').value.trim();
+  if (!key) {
+    showApiStatus('err', '⚠ Ingresa una clave antes de guardar.');
+    return;
+  }
+  if (!key.startsWith('sk-ant-')) {
+    showApiStatus('err', '⚠ La clave debe empezar con sk-ant-...');
+    return;
+  }
+  localStorage.setItem(STORAGE_KEY, key);
+  showApiStatus('ok', '✔ Clave guardada en tu navegador — no necesitas ingresarla de nuevo.');
+  updateConvertBtn();
+}
+
+function showApiStatus(type, msg) {
+  const el = document.getElementById('apiStatus');
+  el.className = 'api-status ' + type;
+  el.textContent = msg;
+}
+
+function toggleVis() {
+  const inp = document.getElementById('apiKeyInput');
+  inp.type = inp.type === 'password' ? 'text' : 'password';
+}
+
+function getApiKey() {
+  return document.getElementById('apiKeyInput').value.trim()
+      || localStorage.getItem(STORAGE_KEY) || '';
+}
+
+// ── File handling ─────────────────────────────────────────────────────────
+const dropZone = document.getElementById('dropZone');
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault(); dropZone.classList.remove('dragover');
+  const f = e.dataTransfer.files[0];
+  if (f?.type === 'application/pdf') setFile(f);
+  else setStatus('error', 'Error', 'Solo se aceptan archivos PDF.');
+});
+
+document.getElementById('fileInput').addEventListener('change', e => {
+  if (e.target.files[0]) setFile(e.target.files[0]);
+});
+
+function setFile(f) {
+  pdfFile = f;
+  document.getElementById('fileName').textContent =
+    f.name + '  (' + (f.size / 1024).toFixed(0) + ' KB)';
+  document.getElementById('filePill').classList.add('show');
+  hideResult();
+  updateConvertBtn();
+}
+
+function removeFile() {
+  pdfFile = null;
+  document.getElementById('fileInput').value = '';
+  document.getElementById('filePill').classList.remove('show');
+  hideResult();
+  updateConvertBtn();
+}
+
+function updateConvertBtn() {
+  const hasKey  = !!getApiKey();
+  const hasFile = !!pdfFile;
+  document.getElementById('btnConvert').disabled = !(hasKey && hasFile);
+}
+
+document.getElementById('apiKeyInput').addEventListener('input', updateConvertBtn);
+
+function hideResult() {
+  document.getElementById('previewSection').classList.remove('show');
+  document.getElementById('statusMsg').classList.remove('show');
+  parsedData = null;
+}
+
+// ── Conversion ────────────────────────────────────────────────────────────
+async function convert() {
+  const key = getApiKey();
+  if (!key || !pdfFile) return;
+
+  const btn = document.getElementById('btnConvert');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spin"></span>Procesando…';
+  hideResult();
+  document.getElementById('progressWrap').classList.add('show');
+
+  try {
+    setStatus('loading', 'Leyendo PDF…', 'Convirtiendo el archivo a base64…');
+    const b64 = await toBase64(pdfFile);
+
+    setStatus('loading', 'Analizando con IA…', 'Claude está extrayendo las transacciones del extracto…');
+    const result = await callClaude(b64, key);
+    parsedData = result;
+
+    setStatus('success', '¡Conversión exitosa!',
+      `Se extrajeron ${result.transactions.length} transacciones del extracto de ${result.bank || 'banco'}.`);
+    renderResult(result);
+
+  } catch (err) {
+    let msg = err.message;
+    if (msg.includes('Failed to fetch') || msg.includes('fetch')) {
+      msg = 'Error de conexión. Verifica que estés conectado a internet y que la API key sea válida.';
+    }
+    if (msg.includes('401') || msg.includes('authentication')) {
+      msg = 'API key inválida o expirada. Verifica tu clave en console.anthropic.com';
+    }
+    setStatus('error', 'Error en la conversión', msg);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Convertir a Excel →';
+    document.getElementById('progressWrap').classList.remove('show');
+    updateConvertBtn();
+  }
+}
+
+function toBase64(file) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(r.result.split(',')[1]);
+    r.onerror = () => rej(new Error('No se pudo leer el archivo.'));
+    r.readAsDataURL(file);
+  });
+}
+
+// ── Claude API ────────────────────────────────────────────────────────────
+async function callClaude(b64, apiKey) {
+  const bankSel = document.getElementById('bankSelect').value;
+  const bankNote = bankSel !== 'auto'
+    ? `El banco es: ${bankSel}.`
+    : 'Detecta el banco automáticamente desde el contenido.';
+
+  const prompt = `Eres experto en contabilidad colombiana. Analiza este extracto bancario y extrae TODAS las transacciones.
+
+${bankNote}
+
+Responde ÚNICAMENTE con un JSON válido sin markdown ni texto adicional:
+{
+  "bank": "nombre del banco",
+  "account": "número o tipo de cuenta",
+  "period": "período del extracto ej: Febrero 2026",
+  "holder": "nombre del titular",
+  "summary": {
+    "saldo_anterior": 0,
+    "creditos": 0,
+    "debitos": 0,
+    "saldo_final": 0
+  },
+  "transactions": [
+    {
+      "fecha": "DD/MM/YYYY",
+      "valor": -1234.56,
+      "tipo": "Débito",
+      "doc": "1234",
+      "descripcion": "descripción completa",
+      "oficina": "canal u oficina"
+    }
+  ]
+}
+
+REGLAS:
+- valor: número negativo para débitos, positivo para créditos
+- fecha: formato DD/MM/YYYY completo
+- NO omitas ninguna transacción (incluyendo rendimientos, bolsillo, traslados)
+- Incluye TODAS las secciones del extracto`;
+
+  const resp = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-api-key': apiKey,
+      'anthropic-version': '2023-06-01'
+    },
+    body: JSON.stringify({
+      model: 'claude-sonnet-4-20250514',
+      max_tokens: 4000,
+      messages: [{
+        role: 'user',
+        content: [
+          { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: b64 } },
+          { type: 'text', text: prompt }
+        ]
+      }]
+    })
+  });
+
+  if (!resp.ok) {
+    const err = await resp.json().catch(() => ({}));
+    throw new Error(err.error?.message || `Error API ${resp.status}: ${resp.statusText}`);
+  }
+
+  const data = await resp.json();
+  const raw = data.content.map(b => b.text || '').join('');
+  const clean = raw.replace(/```json|```/g, '').trim();
+
+  let parsed;
+  try { parsed = JSON.parse(clean); }
+  catch {
+    const m = clean.match(/\{[\s\S]*\}/);
+    if (m) parsed = JSON.parse(m[0]);
+    else throw new Error('La IA no devolvió JSON válido. Intenta de nuevo.');
+  }
+
+  if (!Array.isArray(parsed.transactions) || parsed.transactions.length === 0)
+    throw new Error('No se encontraron transacciones en el extracto.');
+
+  return parsed;
+}
+
+// ── Render result ─────────────────────────────────────────────────────────
+function renderResult(data) {
+  const { transactions, summary, bank, account, period } = data;
+  const fmt = v => v != null
+    ? '$' + Math.abs(+v).toLocaleString('es-CO', { minimumFractionDigits: 0 })
+    : '—';
+
+  // Summary cards
+  document.getElementById('summaryGrid').innerHTML = `
+    <div class="sum-card gold">
+      <div class="sc-label">Banco</div>
+      <div class="sc-value" style="font-size:0.95rem">${bank || '—'}</div>
+    </div>
+    <div class="sum-card">
+      <div class="sc-label">Saldo Anterior</div>
+      <div class="sc-value">${fmt(summary?.saldo_anterior)}</div>
+    </div>
+    <div class="sum-card green">
+      <div class="sc-label">Créditos</div>
+      <div class="sc-value">${fmt(summary?.creditos)}</div>
+    </div>
+    <div class="sum-card red">
+      <div class="sc-label">Débitos</div>
+      <div class="sc-value">${fmt(summary?.debitos)}</div>
+    </div>
+    <div class="sum-card gold">
+      <div class="sc-label">Saldo Final</div>
+      <div class="sc-value">${fmt(summary?.saldo_final)}</div>
+    </div>
+    <div class="sum-card">
+      <div class="sc-label">Transacciones</div>
+      <div class="sc-value">${transactions.length}</div>
+    </div>
+  `;
+
+  // Table preview
+  document.getElementById('txCount').textContent = `${transactions.length} filas`;
+  const tbody = document.getElementById('previewBody');
+  tbody.innerHTML = '';
+  transactions.slice(0, 10).forEach(tx => {
+    const v = +tx.valor;
+    const isC = v > 0;
+    const absV = '$' + Math.abs(v).toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td class="mono">${tx.fecha || ''}</td>
+      <td class="${isC ? 'cr' : 'db'}">${isC ? '+' : '-'}${absV}</td>
+      <td><span class="${isC ? 'badge-cr' : 'badge-db'}">${isC ? 'CRÉDITO' : 'DÉBITO'}</span></td>
+      <td class="mono" style="color:var(--muted)">${tx.doc || '—'}</td>
+      <td title="${tx.descripcion || ''}">${tx.descripcion || ''}</td>
+      <td style="color:var(--muted);font-size:0.78rem">${tx.oficina || ''}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  document.getElementById('previewSection').classList.add('show');
+}
+
+// ── Status helper ─────────────────────────────────────────────────────────
+function setStatus(type, step, text) {
+  const box  = document.getElementById('statusMsg');
+  const s    = document.getElementById('statusStep');
+  const t    = document.getElementById('statusText');
+  box.className = `status-msg show ${type}`;
+  s.textContent = step;
+  t.textContent = text;
+}
+
+// ── Download Excel ────────────────────────────────────────────────────────
+function downloadExcel() {
+  if (!parsedData) return;
+  const { transactions, summary, bank, account, period, holder } = parsedData;
+  const wb = XLSX.utils.book_new();
+
+  // Hoja 1: Movimientos
+  const rows = [
+    ['Fecha', 'Valor', 'Tipo', 'Débito ($)', 'Crédito ($)', 'Doc.', 'Descripción', 'Oficina/Canal']
+  ];
+  transactions.forEach(tx => {
+    const v = +tx.valor;
+    const isC = v > 0;
+    rows.push([
+      tx.fecha, v, isC ? 'Crédito' : 'Débito',
+      isC ? 0 : Math.abs(v), isC ? Math.abs(v) : 0,
+      tx.doc || '', tx.descripcion || '', tx.oficina || ''
+    ]);
+  });
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+  ws['!cols'] = [
+    {wch:13},{wch:17},{wch:10},{wch:17},{wch:17},{wch:8},{wch:52},{wch:22}
+  ];
+  XLSX.utils.book_append_sheet(wb, ws, 'Movimientos');
+
+  // Hoja 2: Resumen
+  const ws2 = XLSX.utils.aoa_to_sheet([
+    ['RESUMEN DEL EXTRACTO', ''],
+    ['Banco', bank || ''],
+    ['Cuenta', account || ''],
+    ['Período', period || ''],
+    ['Titular', holder || ''],
+    ['', ''],
+    ['Saldo Anterior', summary?.saldo_anterior || 0],
+    ['Total Créditos', summary?.creditos || 0],
+    ['Total Débitos', summary?.debitos || 0],
+    ['Saldo Final', summary?.saldo_final || 0],
+    ['', ''],
+    ['Total Transacciones', transactions.length],
+    ['Créditos', transactions.filter(t => +t.valor > 0).length],
+    ['Débitos', transactions.filter(t => +t.valor < 0).length],
+  ]);
+  ws2['!cols'] = [{wch:24},{wch:22}];
+  XLSX.utils.book_append_sheet(wb, ws2, 'Resumen');
+
+  // Hoja 3: Por Categoría
+  const cats = {};
+  transactions.forEach(tx => {
+    const k = categorizeTx(tx.descripcion || '');
+    if (!cats[k]) cats[k] = { n: 0, total: 0 };
+    cats[k].n++;
+    cats[k].total += +tx.valor;
+  });
+  const catRows = [['Categoría', 'N° Transacciones', 'Total ($)']];
+  Object.entries(cats).sort((a,b) => a[1].total - b[1].total)
+    .forEach(([k, v]) => catRows.push([k, v.n, v.total]));
+  const ws3 = XLSX.utils.aoa_to_sheet(catRows);
+  ws3['!cols'] = [{wch:35},{wch:20},{wch:20}];
+  XLSX.utils.book_append_sheet(wb, ws3, 'Por Categoría');
+
+  const safe = (bank || 'Extracto').replace(/[^a-zA-Z0-9]/g, '_');
+  const per  = (period || '').replace(/[^a-zA-Z0-9]/g, '_');
+  XLSX.writeFile(wb, `${safe}_${per || 'extracto'}.xlsx`);
+}
+
+function categorizeTx(d) {
+  d = d.toLowerCase();
+  if (/nomina|nómina/.test(d))          return 'Nómina';
+  if (/pago tarj|tarjeta|pago credito/.test(d)) return 'Pago Tarjeta Crédito';
+  if (/daviplata|transferencia enviada|transferencia a llave/.test(d)) return 'Transferencias';
+  if (/compra|pse|bold|comercio/.test(d)) return 'Compras / Comercio';
+  if (/rendimiento/.test(d))            return 'Rendimientos';
+  if (/bolsillo/.test(d))               return 'Bolsillo';
+  if (/ach|debito automatico|débito automático/.test(d)) return 'Débitos Automáticos';
+  if (/abono|nc |nota credito/.test(d)) return 'Abonos / NC';
+  if (/descuento|traslado/.test(d))     return 'Traslados';
+  return 'Otros';
+}
+</script>
+</body>
+</html>
